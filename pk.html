@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>PK match overlay</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap">
+<!--
+  Overlay vertical 1080×1920 pentru meciul din PK (TikTok LIVE Studio): scor live ArmanuSebi vs adversar,
+  10 partide bullet + 5 blitz (se schimbă din pk-control.html). Sursă „Link”, pe tot ecranul, DEASUPRA capturii și camerei.
+  Golurile transparente (unde pui sursele în LIVE Studio):
+    camera   x 20,  y 250,  450 × 340
+    tabla    x 20,  y 610, 1040 × 1040   (doar tabla de pe chess.com)
+  Tot ce contează stă între y 250 și y 1650 (zona din mijloc), pentru că în PK TikTok taie din sus și din jos.
+  Parametri: m (cheia meciului), db, demo=1 (scor de probă)
+-->
+<style>
+:root{--bg:#0b0d12;--panel:#141821;--line:rgba(255,255,255,.08);--text:#f1f5f9;--muted:#8b95a7;--acc:#38bdf8;--me:#81b64c;--him:#ef4444;--draw:#94a3b8}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:transparent;overflow:hidden;width:100%;height:100%}
+body{font-family:Outfit,'Segoe UI',system-ui,sans-serif;color:var(--text);font-variant-numeric:tabular-nums}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0}
+.abs{position:absolute}
+/* fundalul cu două găuri: camera și tabla */
+#bg{position:absolute;inset:0;background:
+  radial-gradient(ellipse 70% 40% at 80% 20%,rgba(56,189,248,.10),transparent 60%),
+  radial-gradient(ellipse 70% 40% at 15% 85%,rgba(129,182,76,.08),transparent 60%),
+  repeating-conic-gradient(rgba(255,255,255,.018) 0 25%,transparent 0 50%) 0 0/96px 96px,var(--bg);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920'%3E%3Cpath fill-rule='evenodd' d='M0 0H1080V1920H0Z M36 250H454A16 16 0 0 1 470 266V574A16 16 0 0 1 454 590H36A16 16 0 0 1 20 574V266A16 16 0 0 1 36 250Z M38 610H1042A18 18 0 0 1 1060 628V1632A18 18 0 0 1 1042 1650H38A18 18 0 0 1 20 1632V628A18 18 0 0 1 38 610Z'/%3E%3C/svg%3E") 0 0/1080px 1920px no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920'%3E%3Cpath fill-rule='evenodd' d='M0 0H1080V1920H0Z M36 250H454A16 16 0 0 1 470 266V574A16 16 0 0 1 454 590H36A16 16 0 0 1 20 574V266A16 16 0 0 1 36 250Z M38 610H1042A18 18 0 0 1 1060 628V1632A18 18 0 0 1 1042 1650H38A18 18 0 0 1 20 1632V628A18 18 0 0 1 38 610Z'/%3E%3C/svg%3E") 0 0/1080px 1920px no-repeat}
+.frame{border-radius:18px;pointer-events:none;box-shadow:0 0 0 2px rgba(56,189,248,.55),0 0 0 7px rgba(11,13,18,.85),0 0 34px rgba(56,189,248,.22)}
+.frame i{position:absolute;width:34px;height:34px;border:4px solid var(--acc)}
+.frame i:nth-child(1){left:-6px;top:-6px;border-right:0;border-bottom:0;border-radius:20px 0 0 0}
+.frame i:nth-child(2){right:-6px;top:-6px;border-left:0;border-bottom:0;border-radius:0 20px 0 0}
+.frame i:nth-child(3){left:-6px;bottom:-6px;border-right:0;border-top:0;border-radius:0 0 0 20px}
+.frame i:nth-child(4){right:-6px;bottom:-6px;border-left:0;border-top:0;border-radius:0 0 20px 0}
+#camF{border-radius:16px;box-shadow:0 0 0 2px rgba(129,182,76,.7),0 0 0 7px rgba(11,13,18,.85),0 0 34px rgba(129,182,76,.25)}
+#camF i{border-color:var(--me)}
+/* titlul de sus (poate fi tăiat în PK, nu contează) */
+#title{left:0;top:120px;width:1080px;text-align:center;font-size:44px;font-weight:900;letter-spacing:.02em}
+#title small{display:block;font-size:22px;font-weight:700;letter-spacing:.22em;color:var(--acc);margin-bottom:4px}
+/* tabela de scor */
+#sb{left:490px;top:250px;width:570px;height:340px;border-radius:18px;background:var(--panel);box-shadow:0 0 0 1px var(--line),0 14px 34px rgba(0,0,0,.5);padding:20px 24px;display:flex;flex-direction:column}
+#phase{align-self:flex-start;height:40px;padding:0 16px;border-radius:999px;background:rgba(56,189,248,.14);color:var(--acc);font-size:20px;font-weight:800;letter-spacing:.12em;display:flex;align-items:center;gap:10px}
+#phase b{color:#fff}
+.row{display:flex;align-items:center;gap:14px;height:86px;margin-top:10px;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.03)}
+.row .dot{flex:none;width:16px;height:16px;border-radius:50%}
+.row .nm{flex:1;min-width:0;font-size:34px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .sc{font-size:62px;font-weight:900;min-width:110px;text-align:right;transition:transform .25s}
+.row .sc.pop{animation:pop .6s}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.45)}100%{transform:scale(1)}}
+.row.lead{background:rgba(129,182,76,.10);box-shadow:inset 0 0 0 2px rgba(129,182,76,.45)}
+.row.lead.b{background:rgba(239,68,68,.10);box-shadow:inset 0 0 0 2px rgba(239,68,68,.45)}
+#dots{margin-top:auto;display:flex;align-items:center;gap:7px}
+#dots .g{width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08);font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;color:#0b0d12}
+#dots .g.w{background:var(--me)} #dots .g.l{background:var(--him)} #dots .g.d{background:var(--draw)}
+#dots .g.cur{box-shadow:0 0 0 3px var(--acc),0 0 14px var(--acc);background:rgba(56,189,248,.2)}
+#dots .sep{width:2px;height:30px;background:var(--line);margin:0 4px}
+/* jos: partida curentă (poate fi tăiat în PK) */
+#foot{left:20px;top:1680px;width:1040px;height:70px;border-radius:14px;background:var(--panel);box-shadow:0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;gap:16px;font-size:28px;font-weight:800}
+#foot span{color:var(--muted);font-weight:700}
+/* anunțul după fiecare partidă, peste tablă */
+#ann{left:90px;top:960px;width:900px;padding:30px 20px;border-radius:24px;text-align:center;font-size:64px;font-weight:900;line-height:1.05;opacity:0;transform:scale(.6);transition:opacity .3s,transform .35s cubic-bezier(.3,1.6,.5,1);
+  box-shadow:0 20px 60px rgba(0,0,0,.6);text-shadow:0 4px 0 rgba(0,0,0,.3)}
+#ann small{display:block;font-size:26px;letter-spacing:.2em;opacity:.85;margin-bottom:8px}
+#ann.on{opacity:1;transform:scale(1)}
+</style></head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div class="abs" id="title"><small>PK CHESS MATCH</small><span id="tA">ArmanuSebi</span> vs <span id="tB">FM</span></div>
+  <div class="abs frame" id="camF" style="left:20px;top:250px;width:450px;height:340px"><i></i><i></i><i></i><i></i></div>
+  <div class="abs" id="sb">
+    <div id="phase">BULLET 1+0 · <b>GAME 1/10</b></div>
+    <div class="row" id="rA"><span class="dot" style="background:var(--me)"></span><span class="nm" id="nA">ArmanuSebi</span><span class="sc" id="sA">0</span></div>
+    <div class="row b" id="rB"><span class="dot" style="background:var(--him)"></span><span class="nm" id="nB">FM</span><span class="sc" id="sB">0</span></div>
+    <div id="dots"></div>
+  </div>
+  <div class="abs frame" style="left:20px;top:610px;width:1040px;height:1040px"><i></i><i></i><i></i><i></i></div>
+  <div class="abs" id="foot"></div>
+  <div class="abs" id="ann"></div>
+</div>
+<script>
+const P = new URLSearchParams(location.search), $ = s => document.querySelector(s);
+const DB = (P.get('db') || '').replace(/\/+$/, ''); // doar pentru scorul manual; în modul normal scorul vine de pe chess.com
+const MK = P.get('m') || '';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const half = x => { const w = Math.floor(x), h = x - w > 0.25; return (w || !h ? String(w) : '') + (h ? '½' : ''); };
+let prev = null, armed = false; // armed: abia după prima citire a datelor anunț partidele noi (nu la deschidere)
+
+function fit(){
+  const W = innerWidth || document.documentElement.clientWidth, H = innerHeight || document.documentElement.clientHeight;
+  if (!W) return;
+  let s = W / 1080; if (H > 200 && H < 1920 * s) s = H / 1920;
+  $('#stage').style.transform = `translate(${(W - 1080 * s) / 2}px,0) scale(${s})`;
+}
+addEventListener('resize', fit); addEventListener('load', fit); fit(); setInterval(fit, 1000);
+
+function render(st){
+  st = Object.assign({a: 'ArmanuSebi', b: 'FM', p1: 'BULLET 1+0', n1: 10, p2: 'BLITZ 3+0', n2: 5, res: []}, st || {});
+  const res = Array.isArray(st.res) ? st.res : Object.values(st.res || {});
+  const total = (+st.n1) + (+st.n2), done = res.length;
+  let a = 0, b = 0; res.forEach(r => { if (r === 'w') a++; else if (r === 'l') b++; else { a += .5; b += .5; } });
+  $('#tA').textContent = st.a; $('#tB').textContent = st.b; $('#nA').textContent = st.a; $('#nB').textContent = st.b;
+  if ($('#sA').textContent !== half(a)) { $('#sA').textContent = half(a); if (prev) { $('#sA').classList.remove('pop'); void $('#sA').offsetWidth; $('#sA').classList.add('pop'); } }
+  if ($('#sB').textContent !== half(b)) { $('#sB').textContent = half(b); if (prev) { $('#sB').classList.remove('pop'); void $('#sB').offsetWidth; $('#sB').classList.add('pop'); } }
+  $('#rA').classList.toggle('lead', a > b); $('#rB').classList.toggle('lead', b > a);
+  // faza: bullet sau blitz
+  const over = done >= total, inBlitz = done >= +st.n1, gNo = Math.min(done + 1, total);
+  $('#phase').innerHTML = over ? 'MATCH <b>FINISHED</b>' : inBlitz ? `${esc(st.p2)} · <b>GAME ${gNo - st.n1}/${st.n2}</b>` : `${esc(st.p1)} · <b>GAME ${gNo}/${st.n1}</b>`;
+  let h = '';
+  for (let i = 0; i < total; i++) {
+    if (i === +st.n1) h += '<span class="sep"></span>';
+    const r = res[i]; h += `<span class="g ${r || (i === done ? 'cur' : '')}">${r === 'w' ? '1' : r === 'l' ? '0' : r === 'd' ? '½' : ''}</span>`;
+  }
+  $('#dots').innerHTML = h;
+  $('#foot').innerHTML = over ? `<span>FINAL</span> ${esc(st.a)} ${half(a)} – ${half(b)} ${esc(st.b)}`
+    : `<span>${inBlitz ? esc(st.p2) : esc(st.p1)}</span> Game ${gNo} of ${total} <span>· total ${half(a)} – ${half(b)}</span>`;
+  // anunț când apare un rezultat nou
+  if (armed && prev && done > prev.done) {
+    const r = res[done - 1];
+    announce(r === 'w' ? [`GAME ${done}`, `${st.a} WINS!`, 'var(--me)'] : r === 'l' ? [`GAME ${done}`, `${st.b} WINS!`, 'var(--him)'] : [`GAME ${done}`, 'DRAW', 'var(--draw)']);
+    if (over) setTimeout(() => announce(a === b ? ['MATCH OVER', `${half(a)} – ${half(b)} · TIED!`, 'var(--acc)'] : ['MATCH WINNER', a > b ? st.a : st.b, a > b ? 'var(--me)' : 'var(--him)'], 6000), 3200);
+  }
+  prev = {done};
+}
+const arm = () => { armed = true; };
+let annT;
+function announce([small, big, color], ms = 2800){
+  const e = $('#ann'); e.innerHTML = `<small>${esc(small)}</small>${esc(big)}`; e.style.background = color; e.classList.add('on');
+  clearTimeout(annT); annT = setTimeout(() => e.classList.remove('on'), ms);
+}
+
+/* ---------- scor automat din partidele de pe chess.com (adv = contul adversarului) ---------- */
+const ADV = (P.get('adv') || '').trim().toLowerCase(), ME = (P.get('u') || 'armanusebi').toLowerCase();
+const DRAW = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'];
+// de unde încep să număr: de=HH:MM (azi) sau de=2026-12-17T21:00; implicit azi de la 00:00
+function startTs(){
+  const d = P.get('de'), now = new Date();
+  if (d && /^\d{1,2}:\d{2}$/.test(d)) { const [h, m] = d.split(':').map(Number); return new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m).getTime() / 1000; }
+  if (d && !isNaN(Date.parse(d))) return Date.parse(d) / 1000;
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+}
+async function fromChessCom(){
+  const t0 = startTs(), now = new Date(), months = [[now.getFullYear(), now.getMonth() + 1]];
+  if (new Date(t0 * 1000).getMonth() !== now.getMonth()) months.unshift([new Date(t0 * 1000).getFullYear(), new Date(t0 * 1000).getMonth() + 1]);
+  let games = [];
+  for (const [y, m] of months) {
+    const r = await fetch(`https://api.chess.com/pub/player/${ME}/games/${y}/${String(m).padStart(2, '0')}`, {cache: 'no-cache'});
+    if (r.ok) games = games.concat((await r.json()).games || []);
+  }
+  const mine = games.filter(g => g.end_time >= t0 && [g.white.username, g.black.username].map(s => s.toLowerCase()).includes(ADV))
+    .sort((x, y) => x.end_time - y.end_time)
+    .map(g => { const me = g.white.username.toLowerCase() === ME ? g.white : g.black; return {tc: g.time_class, r: me.result === 'win' ? 'w' : DRAW.includes(me.result) ? 'd' : 'l'}; });
+  const n1 = +(P.get('n1') || 10), n2 = +(P.get('n2') || 5);
+  const res = mine.filter(g => g.tc === 'bullet').slice(0, n1).map(g => g.r).concat(mine.filter(g => g.tc === 'blitz').slice(0, n2).map(g => g.r));
+  render({a: P.get('a') || 'ArmanuSebi', b: P.get('b') || ADV, p1: P.get('p1') || 'BULLET 1+0', n1, p2: P.get('p2') || 'BLITZ 3+0', n2, res});
+}
+
+if (P.get('demo')) render({a: 'ArmanuSebi', b: 'FM Emir', res: ['w', 'l', 'l', 'd', 'w', 'l']});
+else if (ADV) { render({a: P.get('a') || 'ArmanuSebi', b: P.get('b') || ADV}); const go = () => fromChessCom().catch(() => {}).finally(arm); go(); setInterval(go, 10000); }
+else if (DB && MK) {
+  const url = `${DB}/sah/${encodeURIComponent(MK)}.json`;
+  const load = () => fetch(url, {cache: 'no-cache'}).then(r => r.json()).then(render).catch(() => {}).finally(arm);
+  render(null); load();
+  try { const es = new EventSource(url); ['put', 'patch'].forEach(t => es.addEventListener(t, load)); } catch (e) {}
+  setInterval(load, 15000); // rezervă, dacă se pierde conexiunea live
+}
+</script>
+</body></html>

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TikTok LIVE overlay (sebis_chess)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap">
+<!--
+  Overlay vertical 1080×1920 pentru TikTok LIVE Studio (contul sebis_chess, în engleză), în stilul overlay-ului de Twitch.
+  În TikTok LIVE Studio: sursă „Link” cu linkul ăsta, pe tot ecranul, DEASUPRA capturii de chess.com și a camerei.
+  Golurile transparente:
+    tabla (captura chess.com: tabla + numele sus și jos)  x 20, y 196, 1040 × 1166
+    camera                                                  x 20, y 1386, 1040 × 514
+  Parametri: db, key (din extensie: pentru Spotify), nume (eticheta de pe cameră, implicit ArmanuSebi), demo=1,
+    scena=start|pauza|final (ecranele verticale „Starting soon” / „Be right back” / „That's a wrap”), min (numărătoarea, implicit 5), user (contul chess.com, implicit armanusebi)
+-->
+<style>
+:root{--bg:#0b0d12;--panel:#141821;--line:rgba(255,255,255,.08);--text:#f1f5f9;--muted:#8b95a7;--acc:#38bdf8;--acc2:#81b64c}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:transparent;overflow:hidden;width:100%;height:100%}
+body{font-family:"Outfit","Segoe UI",system-ui,sans-serif;color:var(--text);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+#wrap{position:fixed;inset:0;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0}
+.abs{position:absolute}
+#bg{position:absolute;inset:0;background:
+  radial-gradient(ellipse 70% 40% at 80% 20%,rgba(56,189,248,.10),transparent 60%),
+  radial-gradient(ellipse 70% 40% at 15% 85%,rgba(129,182,76,.08),transparent 60%),
+  repeating-conic-gradient(rgba(255,255,255,.018) 0 25%,transparent 0 50%) 0 0/96px 96px,var(--bg)}
+.frame{border-radius:18px;pointer-events:none;box-shadow:0 0 0 2px rgba(56,189,248,.55),0 0 0 7px rgba(11,13,18,.85),0 0 34px rgba(56,189,248,.22)}
+.frame i{position:absolute;width:34px;height:34px;border:4px solid var(--acc)}
+.frame i:nth-child(1){left:-6px;top:-6px;border-right:0;border-bottom:0;border-radius:20px 0 0 0}
+.frame i:nth-child(2){right:-6px;top:-6px;border-left:0;border-bottom:0;border-radius:0 20px 0 0}
+.frame i:nth-child(3){left:-6px;bottom:-6px;border-right:0;border-top:0;border-radius:0 0 0 20px}
+.frame i:nth-child(4){right:-6px;bottom:-6px;border-left:0;border-top:0;border-radius:0 0 20px 0}
+#camF{border-radius:16px;box-shadow:0 0 0 2px rgba(129,182,76,.7),0 0 0 7px rgba(11,13,18,.85),0 0 34px rgba(129,182,76,.25)}
+#camF i{border-color:var(--acc2)}
+.tag{display:flex;align-items:center;gap:14px;height:58px;padding:0 22px 0 9px;border-radius:13px;background:var(--panel);box-shadow:0 0 0 1px var(--line),0 8px 20px rgba(0,0,0,.4);
+  font-size:30px;font-weight:800;white-space:nowrap}
+.tag .cc{height:42px;padding:0 12px;border-radius:9px;background:#f1f5f9;display:flex;align-items:center;font-size:20px;font-weight:800;color:#1f2937}
+.tag .cc img{height:31px;display:block}
+/* Spotify: sus, centrat; dispare când nu rulează nimic */
+#sp{left:270px;top:92px;width:540px;height:84px;border-radius:16px;background:var(--panel);box-shadow:0 0 0 1px var(--line),0 12px 30px rgba(0,0,0,.45);
+  display:flex;align-items:center;gap:14px;padding:0 18px 0 12px;overflow:hidden;transition:opacity .5s,transform .5s}
+#sp.off{opacity:0;transform:translateY(-12px)}
+#spArt{flex:none;width:60px;height:60px;border-radius:9px;background:#2a3142 center/cover}
+.spt{flex:1;min-width:0}
+.spk{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;letter-spacing:.14em;color:#1ed760}
+.spk i{display:inline-flex;gap:2px;align-items:flex-end;height:12px}
+.spk i b{width:3px;background:#1ed760;border-radius:1px;animation:eq 1s ease-in-out infinite}
+.spk i b:nth-child(2){animation-delay:-.35s}.spk i b:nth-child(3){animation-delay:-.7s}
+@keyframes eq{0%,100%{height:3px}50%{height:12px}}
+#spTitle{display:block;font-size:24px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#spArtist{display:block;font-size:18px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#spTime{flex:none;font-size:16px;font-weight:600;color:var(--muted);align-self:flex-end;margin-bottom:16px}
+.spbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.08)}
+#spProg{position:absolute;left:0;top:0;bottom:0;width:0;background:#1ed760}
+/* ecranele: start / pauză / final (pe tot ecranul vertical) */
+#scene{left:20px;top:196px;width:1040px;height:1704px;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  background:radial-gradient(ellipse at 50% 40%,#162033,#0b0d12 70%);box-shadow:0 0 0 2px rgba(56,189,248,.55),0 0 0 7px rgba(11,13,18,.85),0 0 34px rgba(56,189,248,.22)}
+#scene .pcs{position:absolute;inset:0;pointer-events:none}
+#scene .pcs span{position:absolute;color:rgba(255,255,255,.05);font-size:170px;animation:drift linear infinite}
+@keyframes drift{from{transform:translateY(1850px) rotate(0)}to{transform:translateY(-300px) rotate(200deg)}}
+#scene .k{font-size:30px;font-weight:800;letter-spacing:.3em;color:var(--acc)}
+#scene h1{font-size:120px;font-weight:900;line-height:1.02;margin:22px 40px 18px}
+#scene .sub{font-size:36px;font-weight:500;color:var(--muted);margin:0 60px}
+#scene .cd{margin-top:60px;font-size:150px;font-weight:900;color:var(--acc);text-shadow:0 0 40px rgba(56,189,248,.35)}
+#scene .stats{margin-top:56px;display:grid;grid-template-columns:repeat(3,250px);gap:18px}
+#scene .stats div{padding:24px 0;border-radius:18px;background:var(--panel);box-shadow:0 0 0 1px var(--line)}
+#scene .stats b{display:block;font-size:70px;font-weight:900}
+#scene .stats small{font-size:20px;font-weight:700;letter-spacing:.12em;color:var(--muted)}
+#scene .soc{margin-top:64px;display:flex;flex-direction:column;gap:16px;align-items:center}
+#scene .soc span{padding:14px 26px;border-radius:14px;background:var(--panel);box-shadow:0 0 0 1px var(--line);font-size:30px;font-weight:700}
+#scene .soc b{color:var(--acc)}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div id="bg"></div>
+  <div class="abs frame" id="gameF"><i></i><i></i><i></i><i></i></div>
+  <div class="abs frame" id="camF"><i></i><i></i><i></i><i></i></div>
+  <div class="abs tag" id="nameTag"><span class="cc"><img src="img/chesscom-logo.webp" alt="chess.com" onerror="this.parentNode.textContent='chess.com'"></span><span id="myName">ArmanuSebi</span></div>
+  <div class="abs off" id="sp"><span id="spArt"></span><div class="spt"><span class="spk"><i><b></b><b></b><b></b></i>NOW PLAYING</span><b id="spTitle"></b><span id="spArtist"></span></div><span id="spTime"></span><div class="spbar"><i id="spProg"></i></div></div>
+</div></div>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const P = new URLSearchParams(location.search);
+const DB = (P.get('db') || '').replace(/\/+$/, ''), KEY = P.get('key') || '';
+// mărimea: după lățime (sursa e 1080 lată). Unele programe (Streamlabs) raportează la pornire o înălțime greșită,
+// așa că nu ne luăm după ea decât dacă e corectă, și recalculăm des (fereastra își poate schimba mărimea după încărcare)
+function fit(){
+  const W = innerWidth || document.documentElement.clientWidth, H = innerHeight || document.documentElement.clientHeight;
+  if (!W) return;
+  let s = W / 1080;
+  if (H > 200 && H < 1920 * s) s = H / 1920; // fereastra e mai joasă decât 9:16 → încape pe înălțime
+  $('#stage').style.transform = `translate(${(W - 1080 * s) / 2}px,0) scale(${s})`;
+}
+addEventListener('resize', fit); addEventListener('load', fit); fit(); setInterval(fit, 1000);
+$('#myName').textContent = P.get('nume') || 'ArmanuSebi';
+
+/* ---------- așezarea: tabla (forma tablei chess.com cu numele) sus, camera jos ---------- */
+const G = {x: 20, y: 196, w: 1040, h: 1166}, C = {x: 20, y: 1386, w: 1040, h: 514};
+const px = (sel, r) => Object.assign($(sel).style, {left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px'});
+px('#gameF', G); px('#camF', C);
+Object.assign($('#nameTag').style, {left: (C.x + 18) + 'px', top: (C.y + 18) + 'px'}); // sus-stânga în cameră (jos e acoperit de comentariile TikTok)
+const rr = (r, k) => `M${r.x + k} ${r.y}H${r.x + r.w - k}A${k} ${k} 0 0 1 ${r.x + r.w} ${r.y + k}V${r.y + r.h - k}A${k} ${k} 0 0 1 ${r.x + r.w - k} ${r.y + r.h}H${r.x + k}A${k} ${k} 0 0 1 ${r.x} ${r.y + r.h - k}V${r.y + k}A${k} ${k} 0 0 1 ${r.x + k} ${r.y}Z`;
+const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='1920'><path fill-rule='evenodd' d='M0 0H1080V1920H0Z ${rr(G, 18)} ${rr(C, 16)}'/></svg>`;
+$('#bg').style.webkitMaskImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+$('#bg').style.webkitMaskSize = '1080px 1920px';
+
+/* ---------- Spotify (aceeași conectare ca overlay-urile celelalte) ---------- */
+let spBase = null;
+function showSp(j){
+  const box = $('#sp');
+  if (!j || !j.item || !j.is_playing) { box.classList.add('off'); spBase = null; return; }
+  const it = j.item, imgs = (it.album && it.album.images) || (it.images || []), img = (imgs[1] || imgs[0] || {}).url;
+  $('#spTitle').textContent = it.name || '';
+  $('#spArtist').textContent = it.artists ? it.artists.map(a => a.name).join(', ') : (it.show ? it.show.name : '');
+  if (img) $('#spArt').style.backgroundImage = `url("${img}")`;
+  spBase = {prog: j.progress_ms || 0, dur: it.duration_ms || 1, at: Date.now()};
+  box.classList.remove('off');
+}
+const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+setInterval(() => { if (!spBase) return; const cur = Math.min(spBase.dur, spBase.prog + (Date.now() - spBase.at)); $('#spProg').style.width = (cur / spBase.dur * 100) + '%'; $('#spTime').textContent = mmss(cur) + ' / ' + mmss(spBase.dur); }, 500);
+async function spInit(){
+  if (!DB || !KEY) return;
+  const cfgUrl = `${DB}/sah/${encodeURIComponent(KEY)}_sp.json`;
+  let cfg = null, tok = null, exp = 0;
+  const loadCfg = async () => { try { cfg = await fetch(cfgUrl, {cache:'no-cache'}).then(r => r.json()); } catch (e) { cfg = null; } };
+  await loadCfg();
+  if (!cfg || !cfg.rt || !cfg.cid) { setTimeout(spInit, 60000); return; }
+  async function refresh(){
+    const r = await fetch('https://accounts.spotify.com/api/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({grant_type:'refresh_token', refresh_token:cfg.rt, client_id:cfg.cid})});
+    if (!r.ok) { await loadCfg(); tok = null; return; }
+    const j = await r.json(); tok = j.access_token; exp = Date.now() + ((j.expires_in || 3600) - 60) * 1000;
+    if (j.refresh_token && j.refresh_token !== cfg.rt) { cfg.rt = j.refresh_token; fetch(cfgUrl, {method:'PUT', body: JSON.stringify(cfg)}); }
+  }
+  async function poll(){
+    try {
+      if (!tok || Date.now() > exp) await refresh();
+      if (tok) { const r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {headers:{Authorization:'Bearer ' + tok}});
+        if (r.status === 204) showSp(null); else if (r.ok) showSp(await r.json()); else if (r.status === 401) tok = null; }
+    } catch (e) {}
+    setTimeout(poll, 4000);
+  }
+  poll();
+}
+spInit();
+/* ---------- ecranele verticale: starting soon / be right back / that's a wrap ---------- */
+const SCENE = (P.get('scena') || '').toLowerCase(), USER = (P.get('user') || 'armanusebi').toLowerCase();
+const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+if (['start', 'pauza', 'final'].includes(SCENE)) {
+  ['#gameF', '#camF', '#nameTag'].forEach(q => $(q).hidden = true);
+  $('#bg').style.webkitMaskImage = 'none';
+  const T = {start: ['STREAM', 'STARTING SOON', 'Grab a drink and set up your board ♟'], pauza: ['BREAK', 'BE RIGHT BACK', "Don't go anywhere ☕"],
+    final: ['THANK YOU!', "THAT'S A WRAP", 'See you next stream 👋']}[SCENE];
+  const SOC = [['📺 Twitch', 'sebis_chess'], ['♟ chess.com', USER], ['💬 Discord', 'ChessTok']];
+  const sc = document.createElement('div'); sc.className = 'abs'; sc.id = 'scene';
+  sc.innerHTML = `<div class="pcs">${Array.from({length: 12}, (_, i) => `<span style="left:${(i * 97) % 960}px;animation-duration:${22 + (i * 7) % 14}s;animation-delay:-${(i * 5) % 24}s">${'♔♕♖♗♘♙♚♛♜♝♞♟'[i]}</span>`).join('')}</div>
+    <div class="k">${T[0]}</div><h1>${T[1]}</h1><div class="sub">${T[2]}</div>${SCENE === 'final' ? '<div class="stats" id="stats"></div>' : '<div class="cd" id="cd"></div>'}
+    <div class="soc">${SOC.map(([k, v]) => `<span>${esc(k)} · <b>${esc(v)}</b></span>`).join('')}</div>`;
+  $('#stage').insertBefore(sc, $('#gameF'));
+  if (SCENE === 'final') {
+    (async () => { try {
+      const mid = new Date(); mid.setHours(0, 0, 0, 0); const d = new Date(), ym = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+      const arch = await fetch(`https://api.chess.com/pub/player/${USER}/games/${ym}`, {cache:'no-cache'}).then(r => r.ok ? r.json() : {games:[]});
+      const all = (arch.games || []).filter(g => g.rules === 'chess').map(g => { const me = (g.white.username || '').toLowerCase() === USER ? g.white : g.black;
+        return {end: g.end_time * 1000, tc: g.time_class, rating: me.rating, res: me.result === 'win' ? 'W' : ['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient'].includes(me.result) ? 'D' : 'L'}; }).sort((a, b) => a.end - b.end);
+      const sess = all.filter(g => g.end >= mid.getTime()), w = sess.filter(g => g.res === 'W').length, dr = sess.filter(g => g.res === 'D').length;
+      const tc = sess.length ? sess[sess.length - 1].tc : 'blitz', tcAll = all.filter(g => g.tc === tc), before = tcAll.filter(g => g.end < mid.getTime());
+      const delta = tcAll.length && (before.length || sess.length) ? tcAll[tcAll.length - 1].rating - (before.length ? before[before.length - 1].rating : tcAll.filter(g => g.end >= mid.getTime())[0].rating) : 0;
+      $('#stats').innerHTML = `<div><b>${sess.length}</b><small>GAMES</small></div><div><b style="color:#4ade80">${w}</b><small>WINS</small></div><div><b style="color:${delta >= 0 ? '#4ade80' : '#f87171'}">${delta > 0 ? '+' : ''}${delta}</b><small>ELO TODAY</small></div>`;
+    } catch (e) {} })();
+  } else {
+    const end = Date.now() + (parseFloat(P.get('min')) || 5) * 60000;
+    const cd = () => { const t = Math.max(0, Math.round((end - Date.now()) / 1000)); $('#cd').textContent = t ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : (SCENE === 'start' ? 'STARTING! 🔥' : 'BACK NOW! 🔥'); };
+    cd(); setInterval(cd, 1000);
+  }
+}
+if (P.get('demo') === '1') showSp({is_playing: true, progress_ms: 42000, item: {name: 'Lofi Chess Beats', duration_ms: 185000, artists: [{name: 'Demo Artist'}], album: {images: []}}});
+})();
+</script>
+</body>
+</html>
