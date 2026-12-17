@@ -95,31 +95,35 @@ addEventListener('resize', fit); addEventListener('load', fit); fit(); setInterv
 
 function render(st){
   st = Object.assign({a: 'ArmanuSebi', b: 'FM', p1: 'BULLET 1+0', n1: 10, p2: 'BLITZ 3+0', n2: 5, res: []}, st || {});
-  const res = Array.isArray(st.res) ? st.res : Object.values(st.res || {});
-  const total = (+st.n1) + (+st.n2), done = res.length;
-  let a = 0, b = 0; res.forEach(r => { if (r === 'w') a++; else if (r === 'l') b++; else { a += .5; b += .5; } });
+  const n1 = +st.n1, n2 = +st.n2;
+  // r1 = rezultatele de bullet, r2 = de blitz; fiecare stă în zona lui de pătrățele
+  let r1 = st.r1, r2 = st.r2;
+  if (!r1) { const res = Array.isArray(st.res) ? st.res : Object.values(st.res || {}); r1 = res.slice(0, n1); r2 = res.slice(n1, n1 + n2); }
+  r1 = r1.slice(0, n1); r2 = (r2 || []).slice(0, n2);
+  const all = r1.concat(r2), done = all.length, total = n1 + n2;
+  let a = 0, b = 0; all.forEach(r => { if (r === 'w') a++; else if (r === 'l') b++; else { a += .5; b += .5; } });
   $('#tA').textContent = st.a; $('#tB').textContent = st.b; $('#nA').textContent = st.a; $('#nB').textContent = st.b;
-  if ($('#sA').textContent !== half(a)) { $('#sA').textContent = half(a); if (prev) { $('#sA').classList.remove('pop'); void $('#sA').offsetWidth; $('#sA').classList.add('pop'); } }
-  if ($('#sB').textContent !== half(b)) { $('#sB').textContent = half(b); if (prev) { $('#sB').classList.remove('pop'); void $('#sB').offsetWidth; $('#sB').classList.add('pop'); } }
+  for (const [id, v] of [['#sA', half(a)], ['#sB', half(b)]]) if ($(id).textContent !== v) { $(id).textContent = v; if (armed) { $(id).classList.remove('pop'); void $(id).offsetWidth; $(id).classList.add('pop'); } }
   $('#rA').classList.toggle('lead', a > b); $('#rB').classList.toggle('lead', b > a);
-  // faza: bullet sau blitz
-  const over = done >= total, inBlitz = done >= +st.n1, gNo = Math.min(done + 1, total);
-  $('#phase').innerHTML = over ? 'MATCH <b>FINISHED</b>' : inBlitz ? `${esc(st.p2)} · <b>GAME ${gNo - st.n1}/${st.n2}</b>` : `${esc(st.p1)} · <b>GAME ${gNo}/${st.n1}</b>`;
+  // faza: bullet până se umplu cele n1 partide, apoi blitz
+  const over = r1.length >= n1 && r2.length >= n2, inBlitz = r1.length >= n1;
+  const gNo = inBlitz ? n1 + Math.min(r2.length + 1, n2) : r1.length + 1;
+  $('#phase').innerHTML = over ? 'MATCH <b>FINISHED</b>' : inBlitz ? `${esc(st.p2)} · <b>GAME ${r2.length + 1}/${n2}</b>` : `${esc(st.p1)} · <b>GAME ${r1.length + 1}/${n1}</b>`;
+  const cell = (r, cur) => `<span class="g ${r || (cur ? 'cur' : '')}">${r === 'w' ? '1' : r === 'l' ? '0' : r === 'd' ? '½' : ''}</span>`;
   let h = '';
-  for (let i = 0; i < total; i++) {
-    if (i === +st.n1) h += '<span class="sep"></span>';
-    const r = res[i]; h += `<span class="g ${r || (i === done ? 'cur' : '')}">${r === 'w' ? '1' : r === 'l' ? '0' : r === 'd' ? '½' : ''}</span>`;
-  }
+  for (let i = 0; i < n1; i++) h += cell(r1[i], !inBlitz && i === r1.length);
+  h += '<span class="sep"></span>';
+  for (let i = 0; i < n2; i++) h += cell(r2[i], inBlitz && i === r2.length);
   $('#dots').innerHTML = h;
   $('#foot').innerHTML = over ? `<span>FINAL</span> ${esc(st.a)} ${half(a)} – ${half(b)} ${esc(st.b)}`
     : `<span>${inBlitz ? esc(st.p2) : esc(st.p1)}</span> Game ${gNo} of ${total} <span>· total ${half(a)} – ${half(b)}</span>`;
-  // anunț când apare un rezultat nou
+  // anunț când apare un rezultat nou (în bullet sau în blitz)
   if (armed && prev && done > prev.done) {
-    const r = res[done - 1];
-    announce(r === 'w' ? [`GAME ${done}`, `${st.a} WINS!`, 'var(--me)'] : r === 'l' ? [`GAME ${done}`, `${st.b} WINS!`, 'var(--him)'] : [`GAME ${done}`, 'DRAW', 'var(--draw)']);
+    const newBlitz = r2.length > prev.b2, r = newBlitz ? r2[r2.length - 1] : r1[r1.length - 1], g = newBlitz ? n1 + r2.length : r1.length;
+    announce(r === 'w' ? [`GAME ${g}`, `${st.a} WINS!`, 'var(--me)'] : r === 'l' ? [`GAME ${g}`, `${st.b} WINS!`, 'var(--him)'] : [`GAME ${g}`, 'DRAW', 'var(--draw)']);
     if (over) setTimeout(() => announce(a === b ? ['MATCH OVER', `${half(a)} – ${half(b)} · TIED!`, 'var(--acc)'] : ['MATCH WINNER', a > b ? st.a : st.b, a > b ? 'var(--me)' : 'var(--him)'], 6000), 3200);
   }
-  prev = {done};
+  prev = {done, b2: r2.length};
 }
 const arm = () => { armed = true; };
 let annT;
@@ -150,8 +154,8 @@ async function fromChessCom(){
     .sort((x, y) => x.end_time - y.end_time)
     .map(g => { const me = g.white.username.toLowerCase() === ME ? g.white : g.black; return {tc: g.time_class, r: me.result === 'win' ? 'w' : DRAW.includes(me.result) ? 'd' : 'l'}; });
   const n1 = +(P.get('n1') || 10), n2 = +(P.get('n2') || 5);
-  const res = mine.filter(g => g.tc === 'bullet').slice(0, n1).map(g => g.r).concat(mine.filter(g => g.tc === 'blitz').slice(0, n2).map(g => g.r));
-  render({a: P.get('a') || 'ArmanuSebi', b: P.get('b') || ADV, p1: P.get('p1') || 'BULLET 1+0', n1, p2: P.get('p2') || 'BLITZ 3+0', n2, res});
+  const r1 = mine.filter(g => g.tc === 'bullet').map(g => g.r), r2 = mine.filter(g => g.tc === 'blitz').map(g => g.r);
+  render({a: P.get('a') || 'ArmanuSebi', b: P.get('b') || ADV, p1: P.get('p1') || 'BULLET 1+0', n1, p2: P.get('p2') || 'BLITZ 3+0', n2, r1, r2});
 }
 
 if (P.get('demo')) render({a: 'ArmanuSebi', b: 'FM Emir', res: ['w', 'l', 'l', 'd', 'w', 'l']});
